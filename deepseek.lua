@@ -1,5 +1,6 @@
 --=============================================================
 --            PHANTOM HUB  |  Theme: Phantom Purple
+--            (Delta-optimized + Icon Click Fixed)
 --=============================================================
 local Players     = game:GetService("Players")
 local RunService  = game:GetService("RunService")
@@ -10,7 +11,6 @@ local CoreGui     = game:GetService("CoreGui")
 
 local LP   = Players.LocalPlayer
 local Cam  = WS.CurrentCamera
-local Mouse= LP:GetMouse()
 
 -- Dọn dẹp GUI cũ
 for _, n in ipairs({"PhantomHub","PhantomIcon"}) do
@@ -41,67 +41,42 @@ end
 local function corner(p, r) return new("UICorner",{CornerRadius=UDim.new(0,r or 8),Parent=p}) end
 local function stroke(p,c,t,tr) return new("UIStroke",{Color=c,Thickness=t or 1,Transparency=tr or 0,Parent=p}) end
 
-local function makeDraggable(frame, handle)
-    handle = handle or frame
-    local dragging, dragStart, startPos = false, nil, nil
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos  = frame.Position
-        end
-    end)
-    UIS.InputChanged:Connect(function(input)
-        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch) then
-            local d = input.Position - dragStart
-            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
-                                       startPos.Y.Scale, startPos.Y.Offset + d.Y)
-        end
-    end)
-    UIS.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-end
-
 --=================== MAIN GUI ===================
 local GUI = new("ScreenGui",{Name="PhantomHub",ResetOnSpawn=false,
     Parent=CoreGui,IgnoreGuiInset=true,DisplayOrder=999})
 
---=================== ICON ===================
+--=================== ICON (FIXED) ===================
 local IconWrap = new("Frame",{Parent=GUI,Size=UDim2.fromOffset(54,54),
     Position=UDim2.fromOffset(20,20),
-    BackgroundColor3=Color3.fromRGB(18,8,30),BorderSizePixel=0})
+    BackgroundColor3=Color3.fromRGB(18,8,30),BorderSizePixel=0,
+    Active=true,ZIndex=10})
 corner(IconWrap,27)
 local iconStroke = stroke(IconWrap,Color3.fromRGB(168,85,247),2)
 
-new("TextButton",{Parent=IconWrap,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,
+new("TextLabel",{Parent=IconWrap,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,
     Text="👻",TextScaled=true,Font=Enum.Font.GothamBlack,
-    TextColor3=Color3.fromRGB(200,150,255)})
+    TextColor3=Color3.fromRGB(200,150,255),ZIndex=11})
 
+-- Glow animation
 task.spawn(function()
     while IconWrap.Parent do
         TweenService:Create(iconStroke,TweenInfo.new(1,Enum.EasingStyle.Sine),{Transparency=0.7}):Play()
         task.wait(1)
+        if not IconWrap.Parent then break end
         TweenService:Create(iconStroke,TweenInfo.new(1,Enum.EasingStyle.Sine),{Transparency=0}):Play()
         task.wait(1)
     end
 end)
 
-makeDraggable(IconWrap)
-
 --=================== MAIN WINDOW ===================
 local Main = new("Frame",{Parent=GUI,Size=UDim2.fromOffset(560,400),
     Position=UDim2.new(0.5,-280,0.5,-200),
-    BackgroundColor3=Color3.fromRGB(10,6,18),BorderSizePixel=0,Visible=false})
+    BackgroundColor3=Color3.fromRGB(10,6,18),BorderSizePixel=0,Visible=false,
+    ZIndex=5})
 corner(Main,12)
 stroke(Main,Color3.fromRGB(139,92,246),1.5)
 
-local bgGrad = new("UIGradient",{Parent=Main,
+new("UIGradient",{Parent=Main,
     Color=ColorSequence.new({
         ColorSequenceKeypoint.new(0,Color3.fromRGB(18,8,32)),
         ColorSequenceKeypoint.new(1,Color3.fromRGB(8,4,16)),
@@ -134,20 +109,83 @@ corner(CloseBtn,6)
 MinBtn.MouseButton1Click:Connect(function() Main.Visible=false end)
 CloseBtn.MouseButton1Click:Connect(function() Main.Visible=false end)
 
+-- Drag cho Main window (chỉ kéo từ Top bar)
+local function makeDraggable(frame, handle)
+    local dragging, dragStart, startPos = false, nil, nil
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos  = frame.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch) then
+            local d = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+                                       startPos.Y.Scale, startPos.Y.Offset + d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+end
 makeDraggable(Main, Top)
 
--- Sidebar
+--=================== ICON CLICK (FIXED) ===================
+-- Phân biệt click vs kéo: di chuyển < 5px = click, >= 5px = kéo
+local iconPressPos = nil
+local iconDragging = false
+
+IconWrap.InputBegan:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1
+    or inp.UserInputType == Enum.UserInputType.Touch then
+        iconPressPos = inp.Position
+        iconDragging = false
+    end
+end)
+
+UIS.InputChanged:Connect(function(inp)
+    if iconPressPos and (inp.UserInputType == Enum.UserInputType.MouseMovement
+    or inp.UserInputType == Enum.UserInputType.Touch) then
+        if (inp.Position - iconPressPos).Magnitude > 5 then
+            iconDragging = true
+            -- Kéo icon
+            local d = inp.Position - iconPressPos
+            IconWrap.Position = UDim2.new(0, IconWrap.AbsolutePosition.X + d.X,
+                                          0, IconWrap.AbsolutePosition.Y + d.Y)
+            iconPressPos = inp.Position
+        end
+    end
+end)
+
+UIS.InputEnded:Connect(function(inp)
+    if (inp.UserInputType == Enum.UserInputType.MouseButton1
+    or inp.UserInputType == Enum.UserInputType.Touch) and iconPressPos then
+        if not iconDragging then
+            -- Click → toggle menu
+            Main.Visible = not Main.Visible
+        end
+        iconPressPos = nil
+        iconDragging = false
+    end
+end)
+
+--=================== SIDEBAR ===================
 local Side = new("Frame",{Parent=Main,Size=UDim2.new(0,130,1,-42),
     Position=UDim2.new(0,0,0,42),BackgroundColor3=Color3.fromRGB(14,8,26),
     BorderSizePixel=0})
 
--- Content area
 local Content = new("Frame",{Parent=Main,Size=UDim2.new(1,-130,1,-42),
     Position=UDim2.new(0,130,0,42),BackgroundTransparency=1,BorderSizePixel=0})
 
 --=================== TABS ===================
-local Tabs = {}
-local Sections = {}
+local Tabs, Sections = {}, {}
 local tabNames = {"Admin","Player","ESP","Aim"}
 local tabIcons = {Admin="👑 ",Player="🎮 ",ESP="👁 ",Aim="🎯 "}
 
@@ -160,7 +198,6 @@ for i,name in ipairs(tabNames) do
         TextXAlignment=Enum.TextXAlignment.Left,AutoButtonColor=false})
     corner(btn,8)
     Tabs[name] = btn
-
     local sec = new("Frame",{Parent=Content,Size=UDim2.fromScale(1,1),
         BackgroundTransparency=1,Visible=false})
     Sections[name] = sec
@@ -168,8 +205,7 @@ end
 
 --=================== UI WIDGETS ===================
 local function makeToggle(parent,text,default,callback)
-    local row = new("Frame",{Parent=parent,Size=UDim2.new(1,0,0,32),
-        BackgroundTransparency=1})
+    local row = new("Frame",{Parent=parent,Size=UDim2.new(1,0,0,32),BackgroundTransparency=1})
     new("TextLabel",{Parent=row,Size=UDim2.new(1,-50,1,0),BackgroundTransparency=1,
         Text=text,Font=Enum.Font.Gotham,TextSize=13,
         TextColor3=Color3.fromRGB(220,220,240),TextXAlignment=Enum.TextXAlignment.Left})
@@ -281,7 +317,7 @@ local function toast(msg)
         BackgroundColor3=Color3.fromRGB(30,15,50),Text=msg,
         Font=Enum.Font.Gotham,TextSize=14,
         TextColor3=Color3.fromRGB(200,150,255),
-        BackgroundTransparency=1,TextTransparency=1})
+        BackgroundTransparency=1,TextTransparency=1,ZIndex=100})
     corner(t,8)
     stroke(t,Color3.fromRGB(139,92,246),1,0.4)
     TweenService:Create(t,TweenInfo.new(0.3),
@@ -297,7 +333,6 @@ end
 --                        ADMIN SECTION
 --==============================================================
 local AdminSec = Sections["Admin"]
-
 local AdminBG = new("Frame",{Parent=AdminSec,Size=UDim2.fromScale(1,1),
     BackgroundColor3=Color3.fromRGB(10,5,20),BorderSizePixel=0})
 local adminGrad = new("UIGradient",{Parent=AdminBG,
@@ -313,7 +348,7 @@ task.spawn(function()
     end
 end)
 
-local SubTitle = new("TextLabel",{Parent=AdminSec,Size=UDim2.new(1,-40,0,20),
+new("TextLabel",{Parent=AdminSec,Size=UDim2.new(1,-40,0,20),
     Position=UDim2.new(0,20,0.5,-60),BackgroundTransparency=1,
     Text="✦ ADMIN ✦",Font=Enum.Font.GothamBold,TextSize=14,
     TextColor3=Color3.fromRGB(200,180,255)})
@@ -371,7 +406,7 @@ end)
 makeToggle(PlayerScroll,"🛡️ Bất tử (Godmode)",false,function(v) S.god = v end)
 makeToggle(PlayerScroll,"🦋 Bay (Double-tap Space)",false,function(v)
     S.flyEnabled = v
-    if not v then S.flying = false end
+    if not v and S.flying then S.flying = false end
 end)
 makeToggle(PlayerScroll,"🚪 Noclip",false,function(v) S.noclip = v end)
 makeToggle(PlayerScroll,"🕳️ Under (chui 2m dưới đất)",false,function(v) S.under = v end)
@@ -381,20 +416,21 @@ makeToggle(PlayerScroll,"👻 Tàng hình",false,function(v) S.invis = v end)
 makeToggle(PlayerScroll,"🎯 Bắn/Đánh siêu xa",false,function(v) S.longHit = v end)
 
 makeButton(PlayerScroll,"📍 Tele tới player gần nhất (2m)",function()
-    local best,bestD = nil,math.huge
     if not LP.Character or not LP.Character:FindFirstChild("HumanoidRootPart") then return end
+    local best, bestD = nil, math.huge
     local myPos = LP.Character.HumanoidRootPart.Position
     for _,p in ipairs(Players:GetPlayers()) do
-        if p ~= LP and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-        and p.Character:FindFirstChildOfClass("Humanoid")
-        and p.Character:FindFirstChildOfClass("Humanoid").Health > 0 then
-            local d = (p.Character.HumanoidRootPart.Position - myPos).Magnitude
-            if d < bestD then best,bestD = p,d end
+        if p ~= LP and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+            if hrp and hum and hum.Health > 0 then
+                local d = (hrp.Position - myPos).Magnitude
+                if d < bestD then best, bestD = p, d end
+            end
         end
     end
     if best then
-        local hrp = best.Character.HumanoidRootPart
-        LP.Character.HumanoidRootPart.CFrame = hrp.CFrame * CFrame.new(0,0,2)
+        LP.Character.HumanoidRootPart.CFrame = best.Character.HumanoidRootPart.CFrame * CFrame.new(0,0,2)
         toast("Đã tele tới "..best.Name)
     end
 end)
@@ -466,7 +502,6 @@ makeSlider(AimScroll,"🌫 FOV Opacity",0,100,100,function(v) S.fovOpacity = v e
 --==============================================================
 --                    TAB SWITCHING
 --==============================================================
-local activeTab = nil
 local function switchTab(name)
     for n,sec in pairs(Sections) do sec.Visible = (n==name) end
     for n,btn in pairs(Tabs) do
@@ -475,7 +510,6 @@ local function switchTab(name)
         }):Play()
         btn.TextColor3 = (n==name) and Color3.fromRGB(255,220,255) or Color3.fromRGB(200,200,220)
     end
-    activeTab = name
     if name == "Admin" then playAdminReveal() end
 end
 
@@ -483,27 +517,6 @@ for name,btn in pairs(Tabs) do
     btn.MouseButton1Click:Connect(function() switchTab(name) end)
 end
 switchTab("Player")
-
--- Icon bật/tắt menu
-local iconDragStart = nil
-new("TextButton",{Parent=IconWrap,Size=UDim2.fromScale(1,1),
-    BackgroundTransparency=1,Text="",AutoButtonColor=false,
-    MouseButton1Click=Instance.new("BindableEvent")}) -- placeholder
--- dùng InputBegan riêng cho click
-IconWrap.InputBegan:Connect(function(inp)
-    if inp.UserInputType == Enum.UserInputType.MouseButton1 then
-        iconDragStart = inp.Position
-    end
-end)
-UIS.InputEnded:Connect(function(inp)
-    if inp.UserInputType == Enum.UserInputType.MouseButton1 and iconDragStart then
-        local moved = (inp.Position - iconDragStart).Magnitude
-        if moved < 5 then
-            Main.Visible = not Main.Visible
-        end
-        iconDragStart = nil
-    end
-end)
 
 --==============================================================
 --                     FEATURE: HELPERS
@@ -588,19 +601,17 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
--- Under (chui 2m dưới đất)
+-- Under
 RunService.Heartbeat:Connect(function()
     if not (S.under and LP.Character) then return end
     local hrp = LP.Character:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
     local ray = Ray.new(hrp.Position, Vector3.new(0,-100,0))
     local hit, pos = WS:FindPartOnRay(ray, LP.Character)
-    if hit then
-        hrp.CFrame = CFrame.new(pos - Vector3.new(0,2,0))
-    end
+    if hit then hrp.CFrame = CFrame.new(pos - Vector3.new(0,2,0)) end
 end)
 
--- Fly (BodyVelocity)
+-- Fly
 local flyBV, flyBG = nil, nil
 local function startFly()
     local char = LP.Character
@@ -629,7 +640,6 @@ local function stopFly()
     end
 end
 
--- Double-tap Space
 local lastSpace = 0
 UIS.InputBegan:Connect(function(input, gp)
     if gp then return end
@@ -642,7 +652,6 @@ UIS.InputBegan:Connect(function(input, gp)
     end
 end)
 
--- Fly movement
 RunService.RenderStepped:Connect(function()
     if not (S.flying and flyBV and flyBG and LP.Character) then return end
     local dir = Vector3.zero
@@ -657,7 +666,7 @@ RunService.RenderStepped:Connect(function()
     flyBG.CFrame = Cam.CFrame
 end)
 
--- Re-apply on respawn
+-- Respawn
 LP.CharacterAdded:Connect(function(char)
     task.wait(0.5)
     local hum = char:FindFirstChildOfClass("Humanoid")
@@ -704,18 +713,15 @@ if hasDrawing then
                         hide = false
                         local height = math.abs(bot.Y - top.Y)
                         local width  = height * 0.5 * (S.boxSize / 10)
-                        local x = top.X - width/2
-                        local y = top.Y
+                        local x, y = top.X - width/2, top.Y
 
-                        -- Box
                         d.box.Visible = S.espBox
-                        d.box.Size = Vector2.new(width,height)
-                        d.box.Position = Vector2.new(x,y)
+                        d.box.Size = Vector2.new(width, height)
+                        d.box.Position = Vector2.new(x, y)
                         d.box.Color = Color3.fromRGB(180,120,255)
                         d.box.Thickness = 1
                         d.box.Transparency = S.boxOpacity/100
 
-                        -- Name
                         d.name.Visible = S.espName
                         d.name.Text = p.Name
                         d.name.Size = 13
@@ -726,8 +732,8 @@ if hasDrawing then
                         d.name.Position = Vector2.new(top.X, top.Y-18)
                         d.name.Transparency = 1
 
-                        -- Health
                         if S.espHealth then
+                            local hp = hum.Health/hum.MaxHealth
                             d.hpbg.Visible = true
                             d.hpbg.Size = Vector2.new(3,height)
                             d.hpbg.Position = Vector2.new(x-6,y)
@@ -736,7 +742,6 @@ if hasDrawing then
                             d.hpbg.Transparency = 1
 
                             d.health.Visible = true
-                            local hp = hum.Health/hum.MaxHealth
                             d.health.Size = Vector2.new(3,height*hp)
                             d.health.Position = Vector2.new(x-6, y + height*(1-hp))
                             d.health.Color = Color3.fromRGB(80,255,80):Lerp(Color3.fromRGB(255,80,80),1-hp)
@@ -747,7 +752,6 @@ if hasDrawing then
                             d.hpbg.Visible = false
                         end
 
-                        -- Line
                         d.line.Visible = S.espLine
                         if S.espLine then
                             local vs = Cam.ViewportSize
@@ -818,7 +822,6 @@ end)
 --==============================================================
 --                     FEATURE: AIM
 --==============================================================
--- FOV circle
 local fovCircle
 if hasDrawing then
     fovCircle = Drawing.new("Circle")
@@ -839,7 +842,7 @@ if hasDrawing then
     end)
 end
 
--- Camera aimbot (khi giữ chuột phải)
+-- Camera aimbot (giữ chuột phải)
 RunService.RenderStepped:Connect(function()
     if UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
     and (S.aimHead or S.aimBody or S.aimScape) then
@@ -877,16 +880,14 @@ pcall(function()
     end
 end)
 
--- Wallbang: hook FindPartOnRayWithIgnoreList
+-- Wallbang
 pcall(function()
     if hookfunction and WS.FindPartOnRayWithIgnoreList then
         local old = WS.FindPartOnRayWithIgnoreList
         hookfunction(old, function(self, ray, ignore, ...)
             if S.wallbang and ignore then
                 for _,v in ipairs(WS:GetChildren()) do
-                    if v:IsA("BasePart") then
-                        table.insert(ignore, v)
-                    end
+                    if v:IsA("BasePart") then table.insert(ignore, v) end
                 end
             end
             return old(self, ray, ignore, ...)
@@ -897,4 +898,4 @@ end)
 --==============================================================
 --                          END
 --==============================================================
-toast("👻 Phantom Hub đã load!")
+toast("👻 Phantom Hub đã load! Click icon để mở menu")
