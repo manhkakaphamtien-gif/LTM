@@ -1,6 +1,6 @@
 --=============================================================
---            PHANTOM HUB  |  Theme: Phantom Purple
---            (Delta-optimized + Icon Click Fixed)
+--        PHANTOM HUB  |  XENO-SAFE EDITION
+--        (Crash-proof: fallback Drawing + no hooks)
 --=============================================================
 local Players     = game:GetService("Players")
 local RunService  = game:GetService("RunService")
@@ -12,7 +12,7 @@ local CoreGui     = game:GetService("CoreGui")
 local LP   = Players.LocalPlayer
 local Cam  = WS.CurrentCamera
 
--- Dọn dẹp GUI cũ
+-- Dọn dẹp
 for _, n in ipairs({"PhantomHub","PhantomIcon"}) do
     local o = CoreGui:FindFirstChild(n)
     if o then o:Destroy() end
@@ -34,7 +34,7 @@ local S = {
 --=================== UI HELPERS ===================
 local function new(cls, props)
     local o = Instance.new(cls)
-    for k,v in pairs(props) do if k ~= "Parent" then o[k] = v end end
+    for k,v in pairs(props) do if k ~= "Parent" then pcall(function() o[k] = v end) end end
     if props.Parent then o.Parent = props.Parent end
     return o
 end
@@ -45,7 +45,7 @@ local function stroke(p,c,t,tr) return new("UIStroke",{Color=c,Thickness=t or 1,
 local GUI = new("ScreenGui",{Name="PhantomHub",ResetOnSpawn=false,
     Parent=CoreGui,IgnoreGuiInset=true,DisplayOrder=999})
 
---=================== ICON (FIXED) ===================
+--=================== ICON ===================
 local IconWrap = new("Frame",{Parent=GUI,Size=UDim2.fromOffset(54,54),
     Position=UDim2.fromOffset(20,20),
     BackgroundColor3=Color3.fromRGB(18,8,30),BorderSizePixel=0,
@@ -57,13 +57,16 @@ new("TextLabel",{Parent=IconWrap,Size=UDim2.fromScale(1,1),BackgroundTransparenc
     Text="👻",TextScaled=true,Font=Enum.Font.GothamBlack,
     TextColor3=Color3.fromRGB(200,150,255),ZIndex=11})
 
--- Glow animation
 task.spawn(function()
     while IconWrap.Parent do
-        TweenService:Create(iconStroke,TweenInfo.new(1,Enum.EasingStyle.Sine),{Transparency=0.7}):Play()
+        pcall(function()
+            TweenService:Create(iconStroke,TweenInfo.new(1,Enum.EasingStyle.Sine),{Transparency=0.7}):Play()
+        end)
         task.wait(1)
         if not IconWrap.Parent then break end
-        TweenService:Create(iconStroke,TweenInfo.new(1,Enum.EasingStyle.Sine),{Transparency=0}):Play()
+        pcall(function()
+            TweenService:Create(iconStroke,TweenInfo.new(1,Enum.EasingStyle.Sine),{Transparency=0}):Play()
+        end)
         task.wait(1)
     end
 end)
@@ -82,7 +85,6 @@ new("UIGradient",{Parent=Main,
         ColorSequenceKeypoint.new(1,Color3.fromRGB(8,4,16)),
     }), Rotation=45})
 
--- Top bar
 local Top = new("Frame",{Parent=Main,Size=UDim2.new(1,0,0,42),
     BackgroundColor3=Color3.fromRGB(25,12,45),BorderSizePixel=0})
 corner(Top,12)
@@ -109,7 +111,6 @@ corner(CloseBtn,6)
 MinBtn.MouseButton1Click:Connect(function() Main.Visible=false end)
 CloseBtn.MouseButton1Click:Connect(function() Main.Visible=false end)
 
--- Drag cho Main window (chỉ kéo từ Top bar)
 local function makeDraggable(frame, handle)
     local dragging, dragStart, startPos = false, nil, nil
     handle.InputBegan:Connect(function(input)
@@ -137,8 +138,7 @@ local function makeDraggable(frame, handle)
 end
 makeDraggable(Main, Top)
 
---=================== ICON CLICK (FIXED) ===================
--- Phân biệt click vs kéo: di chuyển < 5px = click, >= 5px = kéo
+--=================== ICON CLICK ===================
 local iconPressPos = nil
 local iconDragging = false
 
@@ -155,7 +155,6 @@ UIS.InputChanged:Connect(function(inp)
     or inp.UserInputType == Enum.UserInputType.Touch) then
         if (inp.Position - iconPressPos).Magnitude > 5 then
             iconDragging = true
-            -- Kéo icon
             local d = inp.Position - iconPressPos
             IconWrap.Position = UDim2.new(0, IconWrap.AbsolutePosition.X + d.X,
                                           0, IconWrap.AbsolutePosition.Y + d.Y)
@@ -168,7 +167,6 @@ UIS.InputEnded:Connect(function(inp)
     if (inp.UserInputType == Enum.UserInputType.MouseButton1
     or inp.UserInputType == Enum.UserInputType.Touch) and iconPressPos then
         if not iconDragging then
-            -- Click → toggle menu
             Main.Visible = not Main.Visible
         end
         iconPressPos = nil
@@ -176,7 +174,7 @@ UIS.InputEnded:Connect(function(inp)
     end
 end)
 
---=================== SIDEBAR ===================
+--=================== SIDEBAR + TABS ===================
 local Side = new("Frame",{Parent=Main,Size=UDim2.new(0,130,1,-42),
     Position=UDim2.new(0,0,0,42),BackgroundColor3=Color3.fromRGB(14,8,26),
     BorderSizePixel=0})
@@ -184,7 +182,6 @@ local Side = new("Frame",{Parent=Main,Size=UDim2.new(0,130,1,-42),
 local Content = new("Frame",{Parent=Main,Size=UDim2.new(1,-130,1,-42),
     Position=UDim2.new(0,130,0,42),BackgroundTransparency=1,BorderSizePixel=0})
 
---=================== TABS ===================
 local Tabs, Sections = {}, {}
 local tabNames = {"Admin","Player","ESP","Aim"}
 local tabIcons = {Admin="👑 ",Player="🎮 ",ESP="👁 ",Aim="🎯 "}
@@ -203,7 +200,7 @@ for i,name in ipairs(tabNames) do
     Sections[name] = sec
 end
 
---=================== UI WIDGETS ===================
+--=================== WIDGETS ===================
 local function makeToggle(parent,text,default,callback)
     local row = new("Frame",{Parent=parent,Size=UDim2.new(1,0,0,32),BackgroundTransparency=1})
     new("TextLabel",{Parent=row,Size=UDim2.new(1,-50,1,0),BackgroundTransparency=1,
@@ -227,7 +224,7 @@ local function makeToggle(parent,text,default,callback)
         TweenService:Create(btn,TweenInfo.new(0.15),{
             BackgroundColor3 = on and Color3.fromRGB(80,40,130) or Color3.fromRGB(40,20,60)
         }):Play()
-        if callback then callback(on) end
+        if callback then pcall(callback, on) end
     end
     set(default)
     btn.MouseButton1Click:Connect(function() set(not on) end)
@@ -262,7 +259,7 @@ local function makeSlider(parent,text,min,max,default,callback)
         fill.Size = UDim2.new(pct,0,1,0)
         knob.Position = UDim2.new(pct,-6,0.5,-6)
         valueLbl.Text = tostring(math.floor(v))
-        if callback then callback(v) end
+        if callback then pcall(callback, v) end
     end
     setValue(default)
     local drag = false
@@ -292,7 +289,7 @@ local function makeButton(parent,text,callback)
         TextColor3=Color3.fromRGB(220,200,255),AutoButtonColor=false})
     corner(btn,6)
     stroke(btn,Color3.fromRGB(139,92,246),1,0.5)
-    btn.MouseButton1Click:Connect(callback)
+    btn.MouseButton1Click:Connect(function() pcall(callback) end)
     return btn
 end
 
@@ -410,7 +407,7 @@ makeToggle(PlayerScroll,"🦋 Bay (Double-tap Space)",false,function(v)
 end)
 makeToggle(PlayerScroll,"🚪 Noclip",false,function(v) S.noclip = v end)
 makeToggle(PlayerScroll,"🕳️ Under (chui 2m dưới đất)",false,function(v) S.under = v end)
-makeToggle(PlayerScroll,"🔫 Wallbang (bắn xuyên tường)",false,function(v) S.wallbang = v end)
+makeToggle(PlayerScroll,"🔫 Wallbang (Xeno: tắt)",false,function(v) S.wallbang = v end)
 makeToggle(PlayerScroll,"♾️ Bỏ qua nạp đạn",false,function(v) S.infAmmo = v end)
 makeToggle(PlayerScroll,"👻 Tàng hình",false,function(v) S.invis = v end)
 makeToggle(PlayerScroll,"🎯 Bắn/Đánh siêu xa",false,function(v) S.longHit = v end)
@@ -460,7 +457,6 @@ makeSlider(ESPScroll,"📏 Box Size",1,30,10,function(v) S.boxSize = v end)
 makeSlider(ESPScroll,"🌫 Box Opacity",0,100,100,function(v) S.boxOpacity = v end)
 makeToggle(ESPScroll,"📏 ESP Line",false,function(v) S.espLine = v end)
 
--- 3 nút vị trí line
 local lineRow = new("Frame",{Parent=ESPScroll,Size=UDim2.new(1,0,0,32),BackgroundTransparency=1})
 local linePosNames = {"Top","Center","Bottom"}
 local linePosKeys  = {"top","center","bottom"}
@@ -495,7 +491,7 @@ local AimScroll = makeScroll(Sections["Aim"])
 makeToggle(AimScroll,"🎯 Aim Head",false,function(v) S.aimHead = v end)
 makeToggle(AimScroll,"🎯 Aim Body",false,function(v) S.aimBody = v end)
 makeToggle(AimScroll,"🎯 Aim Scape (Root)",false,function(v) S.aimScape = v end)
-makeToggle(AimScroll,"💫 Magic Bullet (đạn xuyên tường)",false,function(v) S.magicBullet = v end)
+makeToggle(AimScroll,"💫 Magic Bullet (Xeno: tắt)",false,function(v) S.magicBullet = v end)
 makeSlider(AimScroll,"⭕ FOV Size",50,600,150,function(v) S.fovSize = v end)
 makeSlider(AimScroll,"🌫 FOV Opacity",0,100,100,function(v) S.fovOpacity = v end)
 
@@ -519,7 +515,7 @@ end
 switchTab("Player")
 
 --==============================================================
---                     FEATURE: HELPERS
+--              FEATURE HELPERS (SAFE)
 --==============================================================
 local function getTarget()
     local best, bestDist = nil, math.huge
@@ -532,7 +528,6 @@ local function getTarget()
                 if S.aimHead then part = p.Character:FindFirstChild("Head")
                 elseif S.aimBody then part = p.Character:FindFirstChild("UpperTorso") or p.Character:FindFirstChild("Torso")
                 elseif S.aimScape then part = p.Character:FindFirstChild("HumanoidRootPart")
-                elseif S.magicBullet then part = p.Character:FindFirstChild("Head") or p.Character:FindFirstChild("HumanoidRootPart")
                 end
                 if part then
                     local sp, onScreen = Cam:WorldToViewportPoint(part.Position)
@@ -550,7 +545,7 @@ local function getTarget()
 end
 
 --==============================================================
---                     FEATURE: LOOPS
+--                     LOOPS (SAFE)
 --==============================================================
 -- Godmode
 task.spawn(function()
@@ -566,49 +561,63 @@ end)
 -- Noclip + Invisible + InfAmmo + LongHit
 RunService.Heartbeat:Connect(function()
     if not LP.Character then return end
+
     if S.noclip then
         for _,v in ipairs(LP.Character:GetDescendants()) do
             if v:IsA("BasePart") then v.CanCollide = false end
         end
     end
+
     if S.invis then
         for _,v in ipairs(LP.Character:GetDescendants()) do
             if v:IsA("BasePart") then v.Transparency = 1 end
             if v:IsA("Decal") or v:IsA("Texture") then v.Transparency = 1 end
         end
     end
+
     if S.infAmmo then
         local tool = LP.Character:FindFirstChildOfClass("Tool")
         if tool then
             for _,v in ipairs(tool:GetDescendants()) do
-                if (v:IsA("IntValue") or v:IsA("NumberValue")) and
-                   (v.Name:lower():find("ammo") or v.Name:lower():find("clip") or v.Name:lower():find("mag")) then
-                    if v.Value < 999 then v.Value = 999 end
-                end
+                pcall(function()
+                    if (v:IsA("IntValue") or v:IsA("NumberValue")) and
+                       (v.Name:lower():find("ammo") or v.Name:lower():find("clip") or v.Name:lower():find("mag")) then
+                        if v.Value < 999 then v.Value = 999 end
+                    end
+                end)
             end
         end
     end
+
     if S.longHit then
         local tool = LP.Character:FindFirstChildOfClass("Tool")
         if tool then
             for _,v in ipairs(tool:GetDescendants()) do
-                if v:IsA("NumberValue") and
-                   (v.Name:lower():find("range") or v.Name:lower():find("distance") or v.Name:lower():find("reach")) then
-                    v.Value = 1000
-                end
+                pcall(function()
+                    if v:IsA("NumberValue") and
+                       (v.Name:lower():find("range") or v.Name:lower():find("distance") or v.Name:lower():find("reach")) then
+                        v.Value = 1000
+                    end
+                end)
             end
         end
     end
 end)
 
--- Under
+-- Under (Xeno-safe: dùng raycast mới)
 RunService.Heartbeat:Connect(function()
     if not (S.under and LP.Character) then return end
     local hrp = LP.Character:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
-    local ray = Ray.new(hrp.Position, Vector3.new(0,-100,0))
-    local hit, pos = WS:FindPartOnRay(ray, LP.Character)
-    if hit then hrp.CFrame = CFrame.new(pos - Vector3.new(0,2,0)) end
+    pcall(function()
+        local params = RaycastParams.new()
+        params.FilterDescendantsInstances = {LP.Character}
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        local result = WS:Raycast(hrp.Position, Vector3.new(0,-100,0), params)
+        if result then
+            hrp.CFrame = CFrame.new(result.Position - Vector3.new(0,2,0))
+        end
+    end)
 end)
 
 -- Fly
@@ -666,7 +675,6 @@ RunService.RenderStepped:Connect(function()
     flyBG.CFrame = Cam.CFrame
 end)
 
--- Respawn
 LP.CharacterAdded:Connect(function(char)
     task.wait(0.5)
     local hum = char:FindFirstChildOfClass("Humanoid")
@@ -678,104 +686,145 @@ LP.CharacterAdded:Connect(function(char)
 end)
 
 --==============================================================
---                     FEATURE: ESP
+--                     ESP (XENO-SAFE)
 --==============================================================
-local hasDrawing = pcall(function() local d = Drawing.new("Square") d:Remove() end)
+-- Xeno có Drawing nhưng nhiều property khác → test từng property
+local function testDrawing()
+    local ok = pcall(function()
+        local sq = Drawing.new("Square")
+        sq.Visible = false
+        sq.Color = Color3.new(1,1,1)
+        sq.Transparency = 1
+        sq.Thickness = 1
+        sq.Filled = false
+        sq.Size = Vector2.new(10,10)
+        sq.Position = Vector2.new(0,0)
+        sq:Remove()
+        return true
+    end)
+    return ok
+end
+
+local hasDrawing = testDrawing()
+print("[Phantom Hub] Drawing support:", hasDrawing)
+
 local espCache = {}
 
+local function makeESPObj()
+    local o = {}
+    pcall(function()
+        o.box = Drawing.new("Square")
+        o.box.Visible = false
+    end)
+    pcall(function()
+        o.name = Drawing.new("Text")
+        o.name.Visible = false
+    end)
+    pcall(function()
+        o.health = Drawing.new("Square")
+        o.health.Visible = false
+        o.hpbg = Drawing.new("Square")
+        o.hpbg.Visible = false
+    end)
+    pcall(function()
+        o.line = Drawing.new("Line")
+        o.line.Visible = false
+    end)
+    return o
+end
+
 local function getESP(p)
-    if not espCache[p] then
-        espCache[p] = {
-            box    = Drawing.new("Square"),
-            name   = Drawing.new("Text"),
-            health = Drawing.new("Square"),
-            hpbg   = Drawing.new("Square"),
-            line   = Drawing.new("Line"),
-        }
-    end
+    if not espCache[p] then espCache[p] = makeESPObj() end
     return espCache[p]
 end
 
 if hasDrawing then
     RunService.RenderStepped:Connect(function()
-        for _,p in ipairs(Players:GetPlayers()) do
-            local d = espCache[p] or getESP(p)
-            local hide = true
-            local char = p.Character
-            if S.espMaster and p ~= LP and char then
-                local head = char:FindFirstChild("Head")
-                local hrp  = char:FindFirstChild("HumanoidRootPart")
-                local hum  = char:FindFirstChildOfClass("Humanoid")
-                if head and hrp and hum and hum.Health > 0 then
-                    local top, on1 = Cam:WorldToViewportPoint(head.Position + Vector3.new(0,0.5,0))
-                    local bot, on2 = Cam:WorldToViewportPoint(hrp.Position - Vector3.new(0,3,0))
-                    if on1 or on2 then
-                        hide = false
-                        local height = math.abs(bot.Y - top.Y)
-                        local width  = height * 0.5 * (S.boxSize / 10)
-                        local x, y = top.X - width/2, top.Y
+        pcall(function()
+            for _,p in ipairs(Players:GetPlayers()) do
+                local d = getESP(p)
+                local hide = true
+                local char = p.Character
+                if S.espMaster and p ~= LP and char then
+                    local head = char:FindFirstChild("Head")
+                    local hrp  = char:FindFirstChild("HumanoidRootPart")
+                    local hum  = char:FindFirstChildOfClass("Humanoid")
+                    if head and hrp and hum and hum.Health > 0 then
+                        local top, on1 = Cam:WorldToViewportPoint(head.Position + Vector3.new(0,0.5,0))
+                        local bot, on2 = Cam:WorldToViewportPoint(hrp.Position - Vector3.new(0,3,0))
+                        if on1 or on2 then
+                            hide = false
+                            local height = math.abs(bot.Y - top.Y)
+                            local width  = height * 0.5 * (S.boxSize / 10)
+                            local x, y = top.X - width/2, top.Y
 
-                        d.box.Visible = S.espBox
-                        d.box.Size = Vector2.new(width, height)
-                        d.box.Position = Vector2.new(x, y)
-                        d.box.Color = Color3.fromRGB(180,120,255)
-                        d.box.Thickness = 1
-                        d.box.Transparency = S.boxOpacity/100
+                            if d.box then
+                                d.box.Visible = S.espBox
+                                d.box.Size = Vector2.new(width, height)
+                                d.box.Position = Vector2.new(x, y)
+                                d.box.Color = Color3.fromRGB(180,120,255)
+                                d.box.Thickness = 1
+                                d.box.Transparency = S.boxOpacity/100
+                            end
 
-                        d.name.Visible = S.espName
-                        d.name.Text = p.Name
-                        d.name.Size = 13
-                        d.name.Center = true
-                        d.name.Outline = true
-                        d.name.OutlineColor = Color3.fromRGB(0,0,0)
-                        d.name.Color = Color3.fromRGB(220,180,255)
-                        d.name.Position = Vector2.new(top.X, top.Y-18)
-                        d.name.Transparency = 1
+                            if d.name then
+                                d.name.Visible = S.espName
+                                d.name.Text = p.Name
+                                d.name.Size = 13
+                                d.name.Center = true
+                                d.name.Outline = true
+                                d.name.OutlineColor = Color3.fromRGB(0,0,0)
+                                d.name.Color = Color3.fromRGB(220,180,255)
+                                d.name.Position = Vector2.new(top.X, top.Y-18)
+                            end
 
-                        if S.espHealth then
-                            local hp = hum.Health/hum.MaxHealth
-                            d.hpbg.Visible = true
-                            d.hpbg.Size = Vector2.new(3,height)
-                            d.hpbg.Position = Vector2.new(x-6,y)
-                            d.hpbg.Color = Color3.fromRGB(30,10,40)
-                            d.hpbg.Filled = true
-                            d.hpbg.Transparency = 1
+                            if S.espHealth then
+                                local hp = hum.Health/hum.MaxHealth
+                                if d.hpbg then
+                                    d.hpbg.Visible = true
+                                    d.hpbg.Size = Vector2.new(3,height)
+                                    d.hpbg.Position = Vector2.new(x-6,y)
+                                    d.hpbg.Color = Color3.fromRGB(30,10,40)
+                                    d.hpbg.Filled = true
+                                end
+                                if d.health then
+                                    d.health.Visible = true
+                                    d.health.Size = Vector2.new(3,height*hp)
+                                    d.health.Position = Vector2.new(x-6, y + height*(1-hp))
+                                    d.health.Color = Color3.fromRGB(80,255,80):Lerp(Color3.fromRGB(255,80,80),1-hp)
+                                    d.health.Filled = true
+                                end
+                            else
+                                if d.health then d.health.Visible = false end
+                                if d.hpbg then d.hpbg.Visible = false end
+                            end
 
-                            d.health.Visible = true
-                            d.health.Size = Vector2.new(3,height*hp)
-                            d.health.Position = Vector2.new(x-6, y + height*(1-hp))
-                            d.health.Color = Color3.fromRGB(80,255,80):Lerp(Color3.fromRGB(255,80,80),1-hp)
-                            d.health.Filled = true
-                            d.health.Transparency = 1
-                        else
-                            d.health.Visible = false
-                            d.hpbg.Visible = false
-                        end
-
-                        d.line.Visible = S.espLine
-                        if S.espLine then
-                            local vs = Cam.ViewportSize
-                            local origin
-                            if S.linePos == "top" then origin = Vector2.new(vs.X/2, 0)
-                            elseif S.linePos == "bottom" then origin = Vector2.new(vs.X/2, vs.Y)
-                            else origin = Vector2.new(vs.X/2, vs.Y/2) end
-                            d.line.From = origin
-                            d.line.To = Vector2.new(top.X, top.Y)
-                            d.line.Color = Color3.fromRGB(180,120,255)
-                            d.line.Thickness = 1
-                            d.line.Transparency = 1
+                            if d.line then
+                                d.line.Visible = S.espLine
+                                if S.espLine then
+                                    local vs = Cam.ViewportSize
+                                    local origin
+                                    if S.linePos == "top" then origin = Vector2.new(vs.X/2, 0)
+                                    elseif S.linePos == "bottom" then origin = Vector2.new(vs.X/2, vs.Y)
+                                    else origin = Vector2.new(vs.X/2, vs.Y/2) end
+                                    d.line.From = origin
+                                    d.line.To = Vector2.new(top.X, top.Y)
+                                    d.line.Color = Color3.fromRGB(180,120,255)
+                                    d.line.Thickness = 1
+                                end
+                            end
                         end
                     end
                 end
+                if hide then
+                    if d.box then d.box.Visible = false end
+                    if d.name then d.name.Visible = false end
+                    if d.health then d.health.Visible = false end
+                    if d.hpbg then d.hpbg.Visible = false end
+                    if d.line then d.line.Visible = false end
+                end
             end
-            if hide then
-                d.box.Visible = false
-                d.name.Visible = false
-                d.health.Visible = false
-                d.hpbg.Visible = false
-                d.line.Visible = false
-            end
-        end
+        end)
     end)
 
     Players.PlayerRemoving:Connect(function(p)
@@ -790,55 +839,59 @@ end
 --=================== CHAMS ===================
 local chamsHL = {}
 RunService.Heartbeat:Connect(function()
-    local hue = (tick()*0.4) % 1
-    for p,hl in pairs(chamsHL) do
-        if hl and hl.Parent then
-            hl.FillColor    = Color3.fromHSV(hue,1,1)
-            hl.OutlineColor = Color3.fromHSV((hue+0.5)%1,1,1)
-        end
-    end
-    for _,p in ipairs(Players:GetPlayers()) do
-        if p ~= LP and p.Character then
-            if S.chams then
-                if not chamsHL[p] or not chamsHL[p].Parent then
-                    local hl = Instance.new("Highlight")
-                    hl.FillColor = Color3.fromRGB(255,100,200)
-                    hl.OutlineColor = Color3.fromRGB(150,100,255)
-                    hl.FillTransparency = 0.35
-                    hl.OutlineTransparency = 0
-                    hl.Adornee = p.Character
-                    hl.Parent = p.Character
-                    chamsHL[p] = hl
-                else
-                    chamsHL[p].Adornee = p.Character
-                end
-            else
-                if chamsHL[p] then chamsHL[p]:Destroy(); chamsHL[p] = nil end
+    pcall(function()
+        local hue = (tick()*0.4) % 1
+        for p,hl in pairs(chamsHL) do
+            if hl and hl.Parent then
+                hl.FillColor    = Color3.fromHSV(hue,1,1)
+                hl.OutlineColor = Color3.fromHSV((hue+0.5)%1,1,1)
             end
         end
-    end
+        for _,p in ipairs(Players:GetPlayers()) do
+            if p ~= LP and p.Character then
+                if S.chams then
+                    if not chamsHL[p] or not chamsHL[p].Parent then
+                        local hl = Instance.new("Highlight")
+                        hl.FillColor = Color3.fromRGB(255,100,200)
+                        hl.OutlineColor = Color3.fromRGB(150,100,255)
+                        hl.FillTransparency = 0.35
+                        hl.OutlineTransparency = 0
+                        hl.Adornee = p.Character
+                        hl.Parent = p.Character
+                        chamsHL[p] = hl
+                    else
+                        chamsHL[p].Adornee = p.Character
+                    end
+                else
+                    if chamsHL[p] then chamsHL[p]:Destroy(); chamsHL[p] = nil end
+                end
+            end
+        end
+    end)
 end)
 
 --==============================================================
---                     FEATURE: AIM
+--                     AIM (XENO-SAFE)
 --==============================================================
 local fovCircle
 if hasDrawing then
-    fovCircle = Drawing.new("Circle")
-    fovCircle.Visible = false
-    fovCircle.Thickness = 1
-    fovCircle.NumSides = 60
-    fovCircle.Filled = false
-    fovCircle.Color = Color3.fromRGB(180,120,255)
+    pcall(function()
+        fovCircle = Drawing.new("Circle")
+        fovCircle.Visible = false
+        fovCircle.Thickness = 1
+        fovCircle.NumSides = 60
+        fovCircle.Filled = false
+        fovCircle.Color = Color3.fromRGB(180,120,255)
 
-    RunService.RenderStepped:Connect(function()
-        local active = S.aimHead or S.aimBody or S.aimScape or S.magicBullet
-        fovCircle.Visible = active
-        if active then
-            fovCircle.Position = Cam.ViewportSize / 2
-            fovCircle.Radius = S.fovSize
-            fovCircle.Transparency = S.fovOpacity/100
-        end
+        RunService.RenderStepped:Connect(function()
+            local active = S.aimHead or S.aimBody or S.aimScape
+            fovCircle.Visible = active
+            if active then
+                fovCircle.Position = Cam.ViewportSize / 2
+                fovCircle.Radius = S.fovSize
+                fovCircle.Transparency = S.fovOpacity/100
+            end
+        end)
     end)
 end
 
@@ -853,49 +906,10 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- Silent aim / Magic Bullet
-pcall(function()
-    if hookmetamethod and getnamecallmethod then
-        local oldNamecall
-        oldNamecall = hookmetamethod(game,"__namecall",function(self,...)
-            local method = getnamecallmethod()
-            if S.magicBullet and (method=="FireServer" or method=="Fire") then
-                local args = {...}
-                local target = getTarget()
-                if target then
-                    for i=1,#args do
-                        if typeof(args[i]) == "CFrame" then
-                            args[i] = CFrame.new(args[i].Position, target.Position)
-                        elseif typeof(args[i]) == "Vector3" then
-                            if args[i].Magnitude > 5 then
-                                args[i] = (target.Position - args[i]).Unit * args[i].Magnitude
-                            end
-                        end
-                    end
-                    return oldNamecall(self, table.unpack(args))
-                end
-            end
-            return oldNamecall(self,...)
-        end)
-    end
-end)
-
--- Wallbang
-pcall(function()
-    if hookfunction and WS.FindPartOnRayWithIgnoreList then
-        local old = WS.FindPartOnRayWithIgnoreList
-        hookfunction(old, function(self, ray, ignore, ...)
-            if S.wallbang and ignore then
-                for _,v in ipairs(WS:GetChildren()) do
-                    if v:IsA("BasePart") then table.insert(ignore, v) end
-                end
-            end
-            return old(self, ray, ignore, ...)
-        end)
-    end
-end)
+-- KHÔNG dùng hookmetamethod / hookfunction trên Xeno
+-- Magic Bullet + Wallbang đã bị tắt ở UI (đánh dấu "Xeno: tắt")
 
 --==============================================================
 --                          END
 --==============================================================
-toast("👻 Phantom Hub đã load! Click icon để mở menu")
+toast("👻 Phantom Hub (Xeno-safe) đã load!")
